@@ -97,10 +97,15 @@ jobs:
               f.write(f"job={job}\nvid={vid}\nstart={fmt(start)}\nend={fmt(end)}\nquality={quality}\n")
           print(f"job={job} vid={vid} {fmt(start)}-{fmt(end)} {quality}p")
 
+      - name: Install Deno JavaScript runtime
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
       - name: Install yt-dlp and PO token provider
         run: |
-          python3 -m pip install -q "yt-dlp[default,curl-cffi]" bgutil-ytdlp-pot-provider
-          docker run -d --name bgutil-provider -p 127.0.0.1:4416:4416 brainicism/bgutil-ytdlp-pot-provider
+          python3 -m pip install -q -U "yt-dlp[default,curl-cffi]" "bgutil-ytdlp-pot-provider==2.0.2"
+          docker run -d --name bgutil-provider -p 127.0.0.1:4416:4416 brainicism/bgutil-ytdlp-pot-provider:2.0.2
           for i in $(seq 1 30); do
             if curl -fs http://127.0.0.1:4416/ping; then
               echo "PO token provider is ready"
@@ -124,19 +129,42 @@ jobs:
           JOB: ${{ steps.parse.outputs.job }}
         run: |
           set -o pipefail
-          if ! python3 -m yt_dlp --no-playlist \
-            --download-sections "*${START}-${END}" \
-            --force-keyframes-at-cuts \
-            -f "bv*[height<=${QUALITY}][vcodec^=avc1]+ba[acodec^=mp4a]/bv*[height<=${QUALITY}]+ba/b[height<=${QUALITY}]" \
-            --merge-output-format mp4 \
-            -o "mbh-${JOB}.mp4" \
-            "https://www.youtube.com/watch?v=${VID}" 2>&1 | tee extract.log; then
-            echo "Extract failed; last 30 lines of extract.log:" >&2
-            tail -n 30 extract.log
-            exit 1
-          fi
-          if ! test -s "mbh-${JOB}.mp4"; then
-            echo "Output file missing or empty; last 30 lines of extract.log:" >&2
+          attempts=(
+            "web_safari,mweb,tv|"
+            "mweb,tv,web_safari|"
+            "tv,mweb|"
+            "web_safari,mweb,tv|;disable_innertube=1"
+          )
+          success=0
+          for i in "${!attempts[@]}"; do
+            clients="${attempts[$i]%%|*}"
+            extra="${attempts[$i]#*|}"
+            echo "=== Extract attempt $((i+1))/4: player-client=${clients}${extra} ==="
+            rm -f "mbh-${JOB}.mp4"
+            if python3 -m yt_dlp --verbose --js-runtimes deno --source-address 0.0.0.0 --no-playlist \
+              --extractor-args "youtube:player-client=${clients};fetch_pot=always" \
+              --extractor-args "youtubepot-bgutilhttp:base_url=http://127.0.0.1:4416${extra}" \
+              --download-sections "*${START}-${END}" \
+              --force-keyframes-at-cuts \
+              -f "bv*[height<=${QUALITY}][vcodec^=avc1]+ba[acodec^=mp4a]/bv*[height<=${QUALITY}]+ba/b[height<=${QUALITY}]" \
+              --merge-output-format mp4 \
+              -o "mbh-${JOB}.mp4" \
+              "https://www.youtube.com/watch?v=${VID}" 2>&1 | tee extract.log; then
+              status=0
+            else
+              status=1
+            fi
+            echo "--- Key lines from attempt $((i+1)) (JS runtimes / PO Token / bot error) ---"
+            grep -iE "JS runtimes|PO Token|Sign in to confirm" extract.log || true
+            if [ "$status" = "0" ] && test -s "mbh-${JOB}.mp4"; then
+              success=1
+              echo "Extract attempt $((i+1)) succeeded: player-client=${clients}${extra}"
+              break
+            fi
+            echo "Extract attempt $((i+1)) failed: player-client=${clients}${extra}"
+          done
+          if [ "$success" != "1" ]; then
+            echo "All extract attempts failed; last 30 lines of extract.log:" >&2
             tail -n 30 extract.log
             exit 1
           fi
