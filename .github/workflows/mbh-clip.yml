@@ -1,0 +1,148 @@
+name: MBH clip
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: mbh-clip
+  cancel-in-progress: false
+
+jobs:
+  clip:
+    if: startsWith(github.event.issue.title, 'MBH-') && github.event.issue.user.login == 'ops11141'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ISSUE_NUMBER: ${{ github.event.issue.number }}
+      ISSUE_TITLE: ${{ github.event.issue.title }}
+      ISSUE_BODY: ${{ github.event.issue.body }}
+    steps:
+      - name: Parse and validate request
+        id: parse
+        shell: python
+        run: |
+          import os, re, sys
+
+          title = os.environ.get("ISSUE_TITLE", "")
+          body = os.environ.get("ISSUE_BODY", "") or ""
+          m = re.fullmatch(r"MBH-([a-z0-9-]{4,40})", title.strip())
+          if not m:
+              sys.exit("bad job id in title")
+          job = m.group(1)
+
+          fields = {}
+          current = None
+          for line in body.splitlines():
+              h = re.match(r"^###\s+(.+?)\s*$", line)
+              if h:
+                  current = h.group(1).strip()
+                  fields[current] = []
+              elif current:
+                  fields[current].append(line)
+          vals = {k: "\n".join(v).strip() for k, v in fields.items()}
+
+          def pick(*names):
+              for n in names:
+                  if vals.get(n):
+                      return vals[n].splitlines()[0].strip()
+              return ""
+
+          url = pick("رابط يوتيوب", "url", "URL")
+          start_s = pick("البداية", "start")
+          end_s = pick("النهاية", "end")
+          quality_s = pick("الجودة", "quality") or "720p"
+
+          vm = re.search(r"(?:v=|youtu\.be/|/shorts/|/live/|/embed/)([A-Za-z0-9_-]{11})", url)
+          if not vm and re.fullmatch(r"[A-Za-z0-9_-]{11}", url):
+              vid = url
+          elif vm:
+              vid = vm.group(1)
+          else:
+              sys.exit("bad youtube url")
+
+          def parse_time(s):
+              s = s.strip()
+              if re.fullmatch(r"\d+(\.\d+)?", s):
+                  return float(s)
+              parts = s.split(":")
+              if len(parts) > 3 or not all(p.strip().isdigit() for p in parts):
+                  sys.exit("bad time: " + s)
+              total = 0
+              for p in parts:
+                  total = total * 60 + int(p)
+              return float(total)
+
+          start = parse_time(start_s)
+          end = parse_time(end_s)
+          if end <= start:
+              sys.exit("end must be after start")
+          if end - start > 1800:
+              sys.exit("clip longer than 30 minutes")
+          qm = re.search(r"(360|480|720|1080)", quality_s)
+          quality = qm.group(1) if qm else "720"
+
+          def fmt(sec):
+              sec = int(round(sec))
+              h, rem = divmod(sec, 3600)
+              mi, s = divmod(rem, 60)
+              return f"{h}:{mi:02d}:{s:02d}" if h else f"{mi}:{s:02d}"
+
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"job={job}\nvid={vid}\nstart={fmt(start)}\nend={fmt(end)}\nquality={quality}\n")
+          print(f"job={job} vid={vid} {fmt(start)}-{fmt(end)} {quality}p")
+
+      - name: Install yt-dlp
+        run: python3 -m pip install -q "yt-dlp[default,curl-cffi]"
+
+      - name: Extract clip
+        id: extract
+        env:
+          VID: ${{ steps.parse.outputs.vid }}
+          START: ${{ steps.parse.outputs.start }}
+          END: ${{ steps.parse.outputs.end }}
+          QUALITY: ${{ steps.parse.outputs.quality }}
+          JOB: ${{ steps.parse.outputs.job }}
+        run: |
+          set -o pipefail
+          python3 -m yt_dlp --no-playlist \
+            --download-sections "*${START}-${END}" \
+            --force-keyframes-at-cuts \
+            -f "bv*[height<=${QUALITY}][vcodec^=avc1]+ba[acodec^=mp4a]/bv*[height<=${QUALITY}]+ba/b[height<=${QUALITY}]" \
+            --merge-output-format mp4 \
+            -o "mbh-${JOB}.mp4" \
+            "https://www.youtube.com/watch?v=${VID}" 2>&1 | tail -30
+          test -s "mbh-${JOB}.mp4"
+          ffprobe -v error -show_entries format=duration,size -of default=noprint_wrappers=1 "mbh-${JOB}.mp4"
+
+      - name: Upload clip to rolling release
+        env:
+          JOB: ${{ steps.parse.outputs.job }}
+        run: |
+          gh release view mbh-clips --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create mbh-clips --repo "$GITHUB_REPOSITORY" \
+              --title "MBH clips" --notes "مقاطع MBH المستخرجة. تُحذف المقاطع القديمة تلقائيًا."
+          gh release upload mbh-clips "mbh-${JOB}.mp4" --repo "$GITHUB_REPOSITORY" --clobber
+          gh api "repos/${GITHUB_REPOSITORY}/releases/tags/mbh-clips" --jq '.assets | sort_by(.created_at) | reverse | .[20:][] | .id' | \
+            while read -r id; do gh api -X DELETE "repos/${GITHUB_REPOSITORY}/releases/assets/${id}" || true; done
+
+      - name: Comment download link and close
+        env:
+          JOB: ${{ steps.parse.outputs.job }}
+        run: |
+          url="https://github.com/${GITHUB_REPOSITORY}/releases/download/mbh-clips/mbh-${JOB}.mp4"
+          gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" \
+            --body "تم ✅ تنزيل المقطع: ${url}"
+          gh issue close "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY"
+
+      - name: Comment failure
+        if: failure()
+        run: |
+          gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" \
+            --body "فشل استخراج المقطع ❌ تأكد أن الفيديو عام والرابط والوقت صحيحان، ثم جرّب مرة أخرى. تفاصيل الخطأ في سجل Actions لهذا الطلب." || true
+          gh issue close "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" || true
