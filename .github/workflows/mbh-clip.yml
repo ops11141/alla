@@ -97,8 +97,22 @@ jobs:
               f.write(f"job={job}\nvid={vid}\nstart={fmt(start)}\nend={fmt(end)}\nquality={quality}\n")
           print(f"job={job} vid={vid} {fmt(start)}-{fmt(end)} {quality}p")
 
-      - name: Install yt-dlp
-        run: python3 -m pip install -q "yt-dlp[default,curl-cffi]"
+      - name: Install yt-dlp and PO token provider
+        run: |
+          python3 -m pip install -q "yt-dlp[default,curl-cffi]" bgutil-ytdlp-pot-provider
+          docker run -d --name bgutil-provider -p 127.0.0.1:4416:4416 brainicism/bgutil-ytdlp-pot-provider
+          for i in $(seq 1 30); do
+            if curl -fs http://127.0.0.1:4416/ping; then
+              echo "PO token provider is ready"
+              break
+            fi
+            if [ "$i" = "30" ]; then
+              echo "PO token provider did not become ready" >&2
+              docker logs bgutil-provider || true
+              exit 1
+            fi
+            sleep 2
+          done
 
       - name: Extract clip
         id: extract
@@ -110,14 +124,22 @@ jobs:
           JOB: ${{ steps.parse.outputs.job }}
         run: |
           set -o pipefail
-          python3 -m yt_dlp --no-playlist \
+          if ! python3 -m yt_dlp --no-playlist \
             --download-sections "*${START}-${END}" \
             --force-keyframes-at-cuts \
             -f "bv*[height<=${QUALITY}][vcodec^=avc1]+ba[acodec^=mp4a]/bv*[height<=${QUALITY}]+ba/b[height<=${QUALITY}]" \
             --merge-output-format mp4 \
             -o "mbh-${JOB}.mp4" \
-            "https://www.youtube.com/watch?v=${VID}" 2>&1 | tail -30
-          test -s "mbh-${JOB}.mp4"
+            "https://www.youtube.com/watch?v=${VID}" 2>&1 | tee extract.log; then
+            echo "Extract failed; last 30 lines of extract.log:" >&2
+            tail -n 30 extract.log
+            exit 1
+          fi
+          if ! test -s "mbh-${JOB}.mp4"; then
+            echo "Output file missing or empty; last 30 lines of extract.log:" >&2
+            tail -n 30 extract.log
+            exit 1
+          fi
           ffprobe -v error -show_entries format=duration,size -of default=noprint_wrappers=1 "mbh-${JOB}.mp4"
 
       - name: Upload clip to rolling release
