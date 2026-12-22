@@ -1,0 +1,41 @@
+name: MBH clip request
+description: طلب قصّ مقطع يوتيوب بأداة MBH
+title: "MBH-"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        هذا طلب استخراج مقطع من أداة MBH. اضغط **Submit new issue** وسيبدأ القصّ تلقائيًا، ثم يظهر رابط التنزيل في موقع MBH وهنا.
+  - type: input
+    id: url
+    attributes:
+      label: رابط يوتيوب
+      placeholder: "https://www.youtube.com/watch?v=…"
+    validations:
+      required: true
+  - type: input
+    id: start
+    attributes:
+      label: البداية
+      placeholder: "32:30"
+    validations:
+      required: true
+  - type: input
+    id: end
+    attributes:
+      label: النهاية
+      placeholder: "34:00"
+    validations:
+      required: true
+  - type: dropdown
+    id: quality
+    attributes:
+      label: الجودة
+      options:
+        - 360p
+        - 480p
+        - 720p
+        - 1080p
+      default: 2
+    validations:
+      required: true
