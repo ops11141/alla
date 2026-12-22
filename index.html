@@ -4,25 +4,32 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MBH | قصّ مقطع من فيديو يوتيوب</title>
-<meta name="description" content="تطبيق MBH للأندرويد: الصق رابط يوتيوب وحدّد البداية والنهاية واستخرج المقطع MP4 في جوالك.">
+<meta name="description" content="أداة MBH تعمل لايف في المتصفح: الصق رابط يوتيوب وحدّد البداية والنهاية واستخرج المقطع MP4 دون تثبيت تطبيق.">
 <style>
   :root{--bg:#0b1512;--card:#12241d;--gold:#d4af37;--green:#146b4f;--text:#f5f1e6;--muted:#b9c4bc;--line:#2a4a3a}
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;line-height:1.8}
-  main{max-width:640px;margin:0 auto;padding:36px 20px 48px;text-align:center}
-  .logo{width:96px;height:96px;margin:0 auto 10px;border-radius:24px;background:#0e3b2e;display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:800;color:#fff;letter-spacing:1px}
+  main{max-width:680px;margin:0 auto;padding:32px 18px 48px;text-align:center}
+  .logo{width:88px;height:88px;margin:0 auto 8px;border-radius:22px;background:#0e3b2e;display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:800;color:#fff}
   .logo span{color:var(--gold)}
-  h1{margin:6px 0 2px;font-size:44px;color:var(--gold)}
-  h2{margin:0 0 8px;font-size:22px}
+  h1{margin:4px 0 0;font-size:44px;color:var(--gold)}
+  h2{margin:0 0 6px;font-size:22px}
   p{color:var(--muted);margin:8px 0}
   .card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px 20px;margin:22px 0;text-align:right}
-  .card h3{margin:0 0 10px;color:var(--gold)}
-  ol{margin:0;padding-inline-start:22px;color:var(--text)}
-  li{margin:6px 0}
-  a.download{display:block;background:var(--green);color:#fff;text-decoration:none;font-size:21px;font-weight:800;border-radius:16px;padding:16px 20px;margin:24px 0 10px;border:1px solid var(--gold)}
-  a.download:active{opacity:.85}
-  .meta{font-size:14px}
-  .note{font-size:14px}
+  label{display:block;margin:14px 0 4px;font-weight:700;color:var(--gold)}
+  input,select{width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--line);background:#0e1e17;color:var(--text);font-size:17px}
+  input[dir=ltr]{text-align:left}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  button{width:100%;padding:15px;border-radius:14px;border:1px solid var(--gold);background:var(--green);color:#fff;font-size:19px;font-weight:800;margin-top:18px;cursor:pointer}
+  button.secondary{background:#0e1e17;color:var(--gold);font-size:16px;padding:11px}
+  button:disabled{opacity:.5;cursor:wait}
+  #title{font-weight:700;color:var(--text);min-height:1.8em}
+  .track{height:10px;background:#0e1e17;border:1px solid var(--line);border-radius:99px;overflow:hidden;margin:14px 0 6px}
+  #bar{height:100%;width:0;background:var(--gold);transition:width .3s}
+  #status{color:var(--muted);min-height:1.8em}
+  a.download{display:block;background:var(--green);color:#fff;text-decoration:none;font-size:20px;font-weight:800;border-radius:16px;padding:15px;margin:18px 0 12px;border:1px solid var(--gold)}
+  video{width:100%;border-radius:14px;border:1px solid var(--line)}
+  .note{font-size:14px;text-align:right}
   code{background:#0e1e17;border:1px solid var(--line);border-radius:8px;padding:1px 8px;direction:ltr;display:inline-block}
 </style>
 </head>
@@ -30,33 +37,46 @@
 <main>
   <div class="logo"><span>&gt;</span>H<span>&gt;</span></div>
   <h1>MBH</h1>
-  <h2>قصّ مقطع من فيديو يوتيوب</h2>
-  <p>عندك فيديو طويل وعجبك مقطع منه؟ الصق الرابط، حدّد البداية والنهاية، واستخرج المقطع ملف MP4 في تنزيلات جوالك.</p>
-
-  <a class="download" href="https://mbh-download.ops11141.workers.dev/MBH.apk">تحميل تطبيق MBH للأندرويد</a>
-  <p class="meta">الإصدار 1.1 · الحجم نحو 96 ميغا · أندرويد 7 فأحدث</p>
+  <h2>قصّ مقطع من فيديو يوتيوب — لايف في المتصفح</h2>
+  <p>عندك فيديو طويل وعجبك مقطع منه؟ الصق الرابط، حدّد البداية والنهاية، واستخرج المقطع MP4 هنا مباشرة، بلا تثبيت تطبيق.</p>
 
   <div class="card">
-    <h3>طريقة الاستخدام</h3>
-    <ol>
-      <li>ثبّت التطبيق، واسمح بالتثبيت من هذا المصدر إن طلب جوالك.</li>
-      <li>الصق رابط يوتيوب في التطبيق، أو شارك الرابط من يوتيوب إلى MBH مباشرة.</li>
-      <li>اكتب البداية والنهاية مثل <code>32:00</code> و<code>35:00</code>.</li>
-      <li>اختر الجودة واضغط «استخراج المقطع».</li>
-      <li>يُحفظ المقطع في مجلد التنزيلات داخل مجلد MBH، وتقدر تفتحه أو تشاركه من التطبيق.</li>
-    </ol>
+    <label for="url">رابط يوتيوب</label>
+    <input id="url" dir="ltr" type="url" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off">
+    <button id="infoBtn" class="secondary" type="button">جلب معلومات الفيديو</button>
+    <p id="title"></p>
+    <div class="row">
+      <div>
+        <label for="start">البداية</label>
+        <input id="start" dir="ltr" inputmode="numeric" placeholder="32:00" value="0:10">
+      </div>
+      <div>
+        <label for="end">النهاية</label>
+        <input id="end" dir="ltr" inputmode="numeric" placeholder="35:00" value="0:15">
+      </div>
+    </div>
+    <label for="quality">الجودة</label>
+    <select id="quality">
+      <option value="360">360p</option>
+      <option value="480">480p</option>
+      <option value="720" selected>720p</option>
+      <option value="1080">1080p</option>
+    </select>
+    <button id="go" type="button">✂️ استخراج المقطع</button>
+    <button id="cancel" class="secondary" type="button">إلغاء</button>
+    <div class="track"><div id="bar"></div></div>
+    <p id="status">الصق الرابط ثم اضغط «استخراج المقطع».</p>
+    <div id="result"></div>
   </div>
 
-  <div class="card">
-    <h3>تنبيهات</h3>
-    <ol>
-      <li>يحتاج التطبيق إنترنت، ويعمل مع الفيديوهات العامة فقط، لا الخاصة ولا المحمية بتسجيل دخول.</li>
-      <li>إن غيّر يوتيوب شيئًا يومًا ما، جرّب زر «تحديث محرك الاستخراج» أسفل صفحة التطبيق.</li>
-      <li>استخدمه فيما تملك حق استعماله؛ حقوق النشر مسؤوليتك.</li>
-    </ol>
+  <div class="card note">
+    <p>• تعمل مع الفيديوهات العامة فقط، لا الخاصة ولا المحمية بتسجيل دخول أو العمر.</p>
+    <p>• بداية المقطع عند أقرب إطار مفتاحي قبل وقتك، فقد تسبقه بثوانٍ قليلة.</p>
+    <p>• الحد الأقصى 30 دقيقة، والمقطع يُجهَّز في متصفحك فلا تغلق الصفحة حتى يظهر زر التنزيل.</p>
+    <p>• إن تردد يوتيوب تعيد الأداة المحاولة تلقائيًا؛ وإن فشلت جرّب بعد قليل أو جودة أقل.</p>
+    <p>• استخدمها فيما تملك حق استعماله؛ حقوق النشر مسؤوليتك.</p>
   </div>
-
-  <p class="note">MBH أداة شخصية لقص المقاطع على الجوال مباشرة، بلا حساب وبلا إعلانات.</p>
 </main>
+<script type="module" src="app.js?v=20261222-live1"></script>
 </body>
 </html>
